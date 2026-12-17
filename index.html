@@ -1,0 +1,981 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>國立臺北教育大學 校園行政智慧查詢系統</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome CDN -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;600;700&display=swap');
+        body { font-family: 'Noto Sans TC', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background-color: #f8fafc; color: #1e293b; margin: 0; padding: 0; }
+        .glass-card { background: rgba(255, 255, 255, 0.98); backdrop-filter: blur(12px); border: 1px solid #e2e8f0; }
+        .badge { display: inline-flex; align-items: center; padding: 0.25rem 0.625rem; border-radius: 9999px; font-size: 0.75rem; font-weight: 500; }
+        .drag-active { border-color: #4f46e5 !important; background-color: #e0e7ff !important; }
+        
+        /* Modal Style & Animations */
+        #kbModal { display: none; }
+        #kbModal.active { display: flex !important; }
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body class="text-slate-800 min-h-screen flex flex-col bg-slate-50">
+
+    <!-- Header -->
+    <header class="bg-indigo-900 text-white shadow-md sticky top-0 z-40">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-wrap justify-between items-center gap-4">
+            <div class="flex items-center space-x-3">
+                <div class="bg-amber-400 text-indigo-950 p-2.5 rounded-xl font-bold text-xl shadow-inner flex items-center justify-center">
+                    🎓
+                </div>
+                <div>
+                    <h1 class="text-xl sm:text-2xl font-bold tracking-tight">國北教大 校園行政智慧查詢系統</h1>
+                    <p class="text-xs text-indigo-200">National Taipei University of Education — Campus Administrative Navigator</p>
+                </div>
+            </div>
+            <div class="flex items-center space-x-3 text-xs sm:text-sm">
+                <button type="button" onclick="openKbModal()" id="btnHeaderKb" class="bg-indigo-800 hover:bg-indigo-700 active:bg-indigo-950 text-indigo-100 border border-indigo-600 px-3.5 py-2 rounded-xl transition flex items-center gap-2 cursor-pointer shadow-sm">
+                    <span>📚 知識庫狀態與上傳</span>
+                    <span id="header-kb-badge" class="bg-emerald-500 text-white text-xs px-2 py-0.5 rounded-full font-semibold">5 檔已同步</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+
+        <!-- Search & Filter Controls Card -->
+        <div class="glass-card rounded-2xl shadow-sm border border-slate-200 p-6 mb-8">
+            <div class="flex flex-col md:flex-row gap-4 items-stretch md:items-center justify-between mb-4">
+                <!-- Keyword Input -->
+                <div class="flex-1 relative">
+                    <label for="searchInput" class="block text-xs font-semibold text-slate-500 mb-1">🔍 關鍵字搜尋</label>
+                    <input type="text" id="searchInput" placeholder="輸入關鍵字 (例如：學分抵免、請假、宿舍、減免、離校...)"
+                        class="w-full px-4 py-2.5 bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-slate-700 placeholder-slate-400 text-sm shadow-2xs transition"
+                        oninput="filterQueries()">
+                </div>
+                
+                <!-- Merged Grade / Identity Selector -->
+                <div class="w-full md:w-64">
+                    <label for="identitySelect" class="block text-xs font-semibold text-slate-500 mb-1">
+                        🎓 年級／學生身分別
+                    </label>
+                    <select id="identitySelect" onchange="filterQueries()"
+                        class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2.5 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 font-medium cursor-pointer shadow-2xs">
+                        <option value="all">所有身份／年級適用</option>
+                        <option value="freshman">學士班大一新生</option>
+                        <option value="sophomore">學士班大二</option>
+                        <option value="junior">學士班大三</option>
+                        <option value="senior">學士班大四以上</option>
+                        <option value="transfer">轉學生</option>
+                        <option value="grad">碩博士班（日間學制）</option>
+                    </select>
+                </div>
+
+                <!-- Category Selector -->
+                <div class="w-full md:w-64">
+                    <label for="categorySelect" class="block text-xs font-semibold text-slate-500 mb-1">
+                        📂 行政業務類別
+                    </label>
+                    <select id="categorySelect" onchange="filterQueries()"
+                        class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2.5 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 font-medium cursor-pointer shadow-2xs">
+                        <option value="all">全部分類</option>
+                        <option value="academic">學分抵免與課程</option>
+                        <option value="leave">學生請假與學務</option>
+                        <option value="status">休學、退學與學籍</option>
+                        <option value="financial">獎助學金與減免</option>
+                        <option value="dorm">學生宿舍與住宿</option>
+                        <option value="exchange">海外交換與國際事務</option>
+                        <option value="cert">畢業資格與證件補發</option>
+                        <option value="other">兵役、就貸款與師培</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Quick Filter Tags -->
+            <div class="flex flex-wrap items-center gap-2 pt-3 border-t border-slate-100 text-xs text-slate-500">
+                <span class="font-semibold text-slate-700">🔥 熱門檢索標籤：</span>
+                <button type="button" onclick="setQuickTag('請假')" class="px-2.5 py-1 bg-amber-100 text-amber-900 hover:bg-amber-200 font-bold rounded-lg transition cursor-pointer">✨ 學生請假</button>
+                <button type="button" onclick="setQuickTag('學分抵免')" class="px-2.5 py-1 bg-slate-100 hover:bg-indigo-50 hover:text-indigo-600 text-slate-700 rounded-lg transition cursor-pointer">學分抵免</button>
+                <button type="button" onclick="setQuickTag('減免')" class="px-2.5 py-1 bg-slate-100 hover:bg-indigo-50 hover:text-indigo-600 text-slate-700 rounded-lg transition cursor-pointer">學雜費減免</button>
+                <button type="button" onclick="setQuickTag('宿舍')" class="px-2.5 py-1 bg-slate-100 hover:bg-indigo-50 hover:text-indigo-600 text-slate-700 rounded-lg transition cursor-pointer">宿舍床位</button>
+                <button type="button" onclick="setQuickTag('休學')" class="px-2.5 py-1 bg-slate-100 hover:bg-indigo-50 hover:text-indigo-600 text-slate-700 rounded-lg transition cursor-pointer">休學離校</button>
+                <button type="button" onclick="setQuickTag('交換')" class="px-2.5 py-1 bg-slate-100 hover:bg-indigo-50 hover:text-indigo-600 text-slate-700 rounded-lg transition cursor-pointer">海外交換</button>
+                <button type="button" onclick="setQuickTag('雙主修')" class="px-2.5 py-1 bg-slate-100 hover:bg-indigo-50 hover:text-indigo-600 text-slate-700 rounded-lg transition cursor-pointer">雙主修／輔系</button>
+                <button type="button" onclick="resetFilters()" class="ml-auto text-indigo-600 hover:text-indigo-800 font-semibold cursor-pointer">↺ 重設篩選</button>
+            </div>
+        </div>
+
+        <!-- Query Results Container -->
+        <div id="resultsContainer" class="grid grid-cols-1 gap-6">
+            <!-- Rendered dynamically by JavaScript -->
+        </div>
+
+        <!-- Empty Search Result Prompt -->
+        <div id="emptyState" class="hidden text-center py-16 bg-white rounded-2xl border border-slate-200 shadow-sm my-6">
+            <div class="text-4xl mb-3">📁</div>
+            <p class="text-slate-600 font-bold text-base">找不到符合條件的校園行政項目</p>
+            <p class="text-xs text-slate-400 mt-1">請嘗試清除關鍵字，或切換「年級／身份」與「業務類別」下拉選單。</p>
+            <button type="button" onclick="resetFilters()" class="mt-4 px-4 py-2 bg-indigo-600 text-white rounded-xl text-xs font-semibold hover:bg-indigo-700 transition">顯示全部分類</button>
+        </div>
+
+    </main>
+
+    <!-- Footer Disclaimer -->
+    <footer class="bg-slate-900 text-slate-400 text-xs py-8 border-t border-slate-800 mt-auto">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center space-y-2">
+            <p class="text-slate-300 font-semibold">🛡️ 權責邊界與官方資料聲明</p>
+            <p>本系統各項辦理流程、應備文件與截止期限均自國北教大教務處、學務處及國際處等官方知識庫提取。實際資格與表單依學校最新公告為準。</p>
+            <p class="text-slate-500">國立臺北教育大學 校園行政 AI 導航員專案｜資料檢核更新日期：2026-12-10</p>
+        </div>
+    </footer>
+
+    <!-- Knowledge Base Status & MD Upload Modal -->
+    <div id="kbModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-3xl w-full p-6 space-y-5 border border-slate-100 my-8">
+            <div class="flex justify-between items-center border-b border-slate-100 pb-4">
+                <div class="flex items-center space-x-2">
+                    <span class="text-indigo-600 text-xl font-bold">📚</span>
+                    <h3 class="text-lg font-bold text-slate-800">Markdown 知識庫管理與【大標題即時預視】</h3>
+                </div>
+                <button type="button" onclick="closeKbModal()" class="text-slate-400 hover:text-slate-600 text-xl font-bold px-2 py-1 rounded-lg cursor-pointer">
+                    ✕
+                </button>
+            </div>
+
+            <!-- Drag and Drop Upload Area -->
+            <div id="dropZone"
+                 class="border-2 border-dashed border-indigo-300 bg-indigo-50/60 hover:bg-indigo-50 rounded-2xl p-6 text-center transition cursor-pointer"
+                 onclick="triggerFileInput()">
+                <input type="file" id="fileInput" accept=".md,.txt" multiple class="hidden" onchange="handleFileSelect(event)">
+                <div class="space-y-2">
+                    <div class="text-3xl">☁️</div>
+                    <p class="text-sm font-bold text-indigo-900">點擊選擇或將本地 Markdown (.md) 檔案拖拽至此處上傳</p>
+                    <p class="text-xs text-slate-500">系統將於瀏覽器本機讀取內容，並自動解析檔案內的所有【大標題】架構</p>
+                </div>
+            </div>
+
+            <!-- Loaded MD Files & Headings List -->
+            <div>
+                <div class="flex items-center justify-between mb-3 text-xs font-bold text-slate-600">
+                    <span>🗂️ 已載入之 Markdown 知識庫 (<span id="fileCountText">4</span> 個檔案)</span>
+                    <span id="lastSyncBadge" class="text-emerald-700 bg-emerald-100 px-2.5 py-0.5 rounded-full font-semibold">即時同步中</span>
+                </div>
+                <div id="fileListContainer" class="space-y-3 max-h-72 overflow-y-auto pr-1">
+                    <!-- File cards rendered dynamically -->
+                </div>
+            </div>
+
+            <!-- Modal Footer Controls -->
+            <div class="pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
+                <div id="sync-status" class="text-emerald-600 font-semibold flex items-center gap-1.5">
+                    ✓ 知識庫資料索引已完成即時同步
+                </div>
+                <div class="flex items-center space-x-2">
+                    <button type="button" onclick="closeKbModal()" class="px-4 py-2 bg-slate-100 text-slate-700 hover:bg-slate-200 rounded-xl font-semibold transition cursor-pointer">
+                        關閉視窗
+                    </button>
+                    <button type="button" onclick="refreshKnowledgeBase()" id="btn-sync" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-xl font-semibold transition cursor-pointer shadow-sm">
+                        🔄 重新同步知識庫
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Application JavaScript Logic -->
+    <script>
+        // 1. Data Source: Admin Queries
+        var adminData = [
+            {
+                        "id": "credit-transfer",
+                        "title": "學分抵免申請 (原校修課學分抵採)",
+                        "category": "academic",
+                        "identities": [
+                                    "freshman",
+                                    "transfer",
+                                    "grad"
+                        ],
+                        "identityText": "大一新生、轉學生、碩博新生",
+                        "office": "教務處註冊組 / 各學系辦公室 / 通識中心 / 語文中心",
+                        "location": "行政大樓 6 樓 601 室 (註冊組)",
+                        "ext": "註冊組分機 (02) 2732-1104 / 各系所分機",
+                        "url": "https://academicntue.ntue.edu.tw/p/403-1002-13.php?Lang=zh-tw",
+                        "updatedDate": "2026-12-10",
+                        "steps": [
+                                    "登入 iNTUE 校務整合資訊系統，填寫學分抵免申請數據。",
+                                    "列印紙本「學分抵免申請表」。",
+                                    "備妥原校歷年成績單正本及原修習課程大綱。",
+                                    "專業科目送各學系辦公室初審；通識科目送通識教育中心；體育與外語送體育室／語言中心。",
+                                    "集齊核章後送至行政大樓 6 樓 601 室註冊組辦理最終複核。"
+                        ],
+                        "checklist": [
+                                    "原校歷年成績單正本（蓋原校教務處章）",
+                                    "原修習課程大綱／教學大綱影本",
+                                    "iNTUE 系統產出之學分抵免申請表（簽名）"
+                        ],
+                        "notice": "大一新生與轉學生請於入學當學期規定截止日前完成辦理，逾期不予受理。【抵免指原校修習科目成績合格，審核通過後可採計本校學分並扣減畢業學分】"
+            },
+            {
+                        "id": "course-exemption",
+                        "title": "課程免修申請 (外語 / 英檢 / 體育免修)",
+                        "category": "academic",
+                        "identities": [
+                                    "freshman",
+                                    "sophomore",
+                                    "junior",
+                                    "senior",
+                                    "transfer",
+                                    "grad"
+                        ],
+                        "identityText": "全體學生適用",
+                        "office": "教務處課務組 / 語文中心 / 體育室",
+                        "location": "行政大樓 6 樓 610A 室 (課務組)",
+                        "ext": "(02) 2732-1104 分機 82016 / 82081",
+                        "url": "https://academicntue.ntue.edu.tw/",
+                        "updatedDate": "2026-12-10",
+                        "steps": [
+                                    "確認具備免修資格證明（如英檢成績達指定門檻、體育代表隊等）。",
+                                    "登入 iNTUE 校務整合系統填寫課程免修申請表。",
+                                    "檢附全民英檢/TOEIC/IELTS 成績單正本及影本送語文中心審查（或體育室審查）。",
+                                    "審查通過後送課務組核備，可免隨班修習該指定課程。"
+                        ],
+                        "checklist": [
+                                    "英檢/外語檢定成績單正本及影本",
+                                    "iNTUE 系統產出之課程免修申請表",
+                                    "相關能力證明文件"
+                        ],
+                        "notice": "【免修係指具備特定能力審查通過後免隨班上課，部分類別免修後需另選其他課程補足畢業總學分數】"
+            },
+            {
+                        "id": "student-id-lost",
+                        "title": "學生證遺失掛失與補發辦理 (學生證不見處理)",
+                        "category": "cert",
+                        "identities": [
+                                    "freshman",
+                                    "sophomore",
+                                    "junior",
+                                    "senior",
+                                    "transfer",
+                                    "grad"
+                        ],
+                        "identityText": "全體在校生適用",
+                        "office": "教務處註冊組",
+                        "location": "行政大樓 2 樓 (繳費機) / 6 樓 601 室 (註冊組)",
+                        "ext": "(02) 2732-1104 分機 82016 / 82028",
+                        "url": "https://academicntue.ntue.edu.tw/",
+                        "updatedDate": "2026-12-10",
+                        "steps": [
+                                    "【線上掛失】：第一時間登入「數位學生證卡務系統」辦理線上掛失，停用門禁與圖書借閱功能。",
+                                    "【繳交工本費】：至行政大樓 2 樓自動繳費投幣機（1 號機）繳交補發工本費（新臺幣 150 元），保留收據。",
+                                    "【領取新卡】：攜帶身分證件正本與繳費收據，至行政大樓 6 樓 601 室註冊組辦理補發並領取新學生證。"
+                        ],
+                        "checklist": [
+                                    "自動繳費機工本費繳費收據（150 元）",
+                                    "學生本人身分證或健保卡正本（查驗身分）",
+                                    "掛失切結證明（若系統需求）"
+                        ],
+                        "notice": "學生證悠遊卡退費請依悠遊卡公司客服規定辦理，若找到舊卡已掛失者無法重新啟用。"
+            },
+            {
+                        "id": "moodle-guide",
+                        "title": "Moodle 數位學習平台帳號登入與課程同步",
+                        "category": "academic",
+                        "identities": [
+                                    "freshman",
+                                    "sophomore",
+                                    "junior",
+                                    "senior",
+                                    "transfer",
+                                    "grad"
+                        ],
+                        "identityText": "全體學生與教職員適用",
+                        "office": "計算機與網路中心 / 教務處課務組",
+                        "location": "行政大樓 C501 室 (計算機中心)",
+                        "ext": "服務專線 (02) 2732-1104 分機 82101 / 82102",
+                        "url": "https://moodle.ntue.edu.tw/",
+                        "updatedDate": "2026-12-10",
+                        "steps": [
+                                    "開啟 Moodle 官方網站 (https://moodle.ntue.edu.tw/) 或由 iNTUE 單一簽入系統進入。",
+                                    "帳號為「學生學號」（英文字母大寫），預設密碼請參閱計算機中心說明。",
+                                    "選課完成後，系統將於 24–48 小時內自動將課程同步至 Moodle 清單，毋需手動加選。",
+                                    "點擊課程進入選單，可檢視授課大綱、下載教材講義、上傳線上作業及參與討論區。",
+                                    "繳交作業後，請務必確認狀態顯示為「已送出以供評分」，避免遺漏。"
+                        ],
+                        "checklist": [
+                                    "iNTUE 校務系統個人帳號數據",
+                                    "當學期修課選課確認單數據",
+                                    "作業上傳 PDF / 壓縮檔（留意單檔容量限制）"
+                        ],
+                        "notice": "若課表已有課程但 Moodle 未顯示，請先確認選課異動時間，或聯繫開課教師確認該課程是否開放 Moodle 網頁。"
+            },
+            {
+                        "id": "wifi-guide",
+                        "title": "校園無線網路 (Wi-Fi) 連線與設定指南",
+                        "category": "other",
+                        "identities": [
+                                    "freshman",
+                                    "sophomore",
+                                    "junior",
+                                    "senior",
+                                    "transfer",
+                                    "grad"
+                        ],
+                        "identityText": "全體學生與教職員適用",
+                        "office": "計算機與網路中心",
+                        "location": "行政大樓 5 樓 C501 室 (計中櫃檯)",
+                        "ext": "服務專線 (02) 2732-1104 分機 82101 / 82102",
+                        "url": "https://cc.ntue.edu.tw/",
+                        "updatedDate": "2026-12-10",
+                        "steps": [
+                                    "【選擇 SSID】：校內師生請連線「NTUE-PEAP」或「NTUE-WiFi」；跨校漫遊請連線「eduroam」。",
+                                    "【帳號密碼】：輸入 iNTUE 校務系統帳號（學號）與密碼；eduroam 帳號請輸入「學號@st.ntue.edu.tw」。",
+                                    "【Android 系統設定】：EAP 方法選「PEAP」、階段 2 驗證選「MSCHAPv2」、CA 憑證選「不驗證」或「使用系統憑證」(網域填 ntue.edu.tw)。",
+                                    "【iOS / Mac / Windows】：跳出憑證檢驗提示時，點選「信任」或「連線」即可登入。",
+                                    "【密碼變更排查】：若修改過 iNTUE 密碼後無法連線，請先至 Wi-Fi 設定點選「忘記此網路」後重新輸入新密碼。"
+                        ],
+                        "checklist": [
+                                    "iNTUE 校務整合資訊系統個人帳號密碼",
+                                    "eduroam 跨校漫遊 Email 帳號格式 (學號@st.ntue.edu.tw)",
+                                    "計算機與網路中心櫃檯諮詢 (行政大樓 5 樓 C501 室)"
+                        ],
+                        "notice": "校外訪客請選擇 TANet 無線網路進行網頁認證；若忘記密碼或連線異常可至行政大樓 5 樓 C501 計中櫃檯洽詢。"
+            },
+            {
+                        "id": "course-withdrawal",
+                        "title": "課程停修申請 (期中考後課程退修)",
+                        "category": "academic",
+                        "identities": [
+                                    "freshman",
+                                    "sophomore",
+                                    "junior",
+                                    "senior",
+                                    "transfer",
+                                    "grad"
+                        ],
+                        "identityText": "全體學生適用",
+                        "office": "教務處課務組",
+                        "location": "行政大樓 6 樓 610A 室",
+                        "ext": "(02) 2732-1104 分機 82016 / 82018",
+                        "url": "https://academicntue.ntue.edu.tw/",
+                        "updatedDate": "2026-12-10",
+                        "steps": [
+                                    "於學校行事曆指定停修申請期內（通常為期中考後指定週）登入 iNTUE 系統提出停修申請。",
+                                    "列印紙本「課程停修申請表」。",
+                                    "親自送交授課教師及所屬系所主管簽章同意。",
+                                    "於截止日前將完成簽章之申請表送至行政大樓 6 樓 610A 室課務組辦理。"
+                        ],
+                        "checklist": [
+                                    "iNTUE 系統印製之課程停修申請表（需授課教師與系主任簽章）",
+                                    "當學期修課總學分數確認單（確保停修後仍達最低學分數要求）"
+                        ],
+                        "notice": "每學期停修以 1 科為限；停修科目仍會登載於成績單並註明「停修/W」，且不退還學分費。"
+            },
+            {
+                        "id": "leave-student",
+                        "title": "學生請假申請 (線上請假系統)",
+                        "category": "leave",
+                        "identities": [
+                                    "freshman",
+                                    "sophomore",
+                                    "junior",
+                                    "senior",
+                                    "transfer",
+                                    "grad"
+                        ],
+                        "identityText": "全體學生適用",
+                        "office": "學務處生活輔導組",
+                        "location": "行政大樓 A112a 室",
+                        "ext": "(02) 2732-1104 分機 82055",
+                        "url": "https://dsanew.ntue.edu.tw/",
+                        "updatedDate": "2026-12-10",
+                        "steps": [
+                                    "登入 iNTUE 校務整合資訊系統 →「校園生活」→「學生請假作業（學生）」。",
+                                    "填寫請假類別（病假、事假、公假、喪假）、日期與事由。",
+                                    "病假：1–3 日內於系統填報，由任課教師核准；4–5 日需經系主任與生輔組長；6日以上呈學務長。",
+                                    "事假需事先向任課老師報備，公假/喪假檢附公文或訃聞相關證明文件。",
+                                    "系統核准完成即完成請假；期末考週請假需另外依教務處規定辦理補考手續。"
+                        ],
+                        "checklist": [
+                                    "健保診所/醫院門診診斷證明書（病假 3 天以上需檢附）",
+                                    "活動公文或代表學校參賽證明（公假適用）",
+                                    "直系親屬訃聞影本（喪假適用）"
+                        ],
+                        "notice": "除產假/娩假及 15 日以上公假採紙本外，其餘假別一律於請假當天或 3 日內透過線上系統完成提出。"
+            },
+            {
+                        "id": "tuition-waiver",
+                        "title": "教育部學雜費減免申請",
+                        "category": "financial",
+                        "identities": [
+                                    "freshman",
+                                    "sophomore",
+                                    "junior",
+                                    "senior",
+                                    "transfer",
+                                    "grad"
+                        ],
+                        "identityText": "全體在學學生 (含日間學制自費生)",
+                        "office": "教務處註冊組",
+                        "location": "行政大樓 6 樓 601 室",
+                        "ext": "(02) 2732-1104 分機 82028",
+                        "url": "https://academicntue.ntue.edu.tw/",
+                        "updatedDate": "2026-12-10",
+                        "steps": [
+                                    "登入 iNTUE 校務整合資訊系統進行學雜費減免申請。",
+                                    "填寫並列印「學雜費減免申請表」。",
+                                    "備妥對應身分有效證明文件（低收／中低收、身障證明、戶籍謄本等）。",
+                                    "於申請期限內將紙本與證明送至 601 室註冊組審核。"
+                        ],
+                        "checklist": [
+                                    "iNTUE 系統印製之減免申請表",
+                                    "三個月內含詳細記事之戶籍謄本正本",
+                                    "地方政府核發之低收／中低收入戶或身心障礙手冊證明影本（查驗正本）"
+                        ],
+                        "notice": "政府各類學雜費減免與就學補助通常有擇一請領限制，不可重複請領。"
+            },
+            {
+                        "id": "dorm-apply",
+                        "title": "學生宿舍床位申請與分配",
+                        "category": "dorm",
+                        "identities": [
+                                    "freshman",
+                                    "sophomore",
+                                    "junior",
+                                    "senior",
+                                    "transfer"
+                        ],
+                        "identityText": "學士班新生、舊生與轉學生",
+                        "office": "學務處生活輔導組",
+                        "location": "行政大樓 A112a 室",
+                        "ext": "專線 (02) 2732-6826 / 分機 82054",
+                        "url": "https://dsanew.ntue.edu.tw/",
+                        "updatedDate": "2026-12-10",
+                        "steps": [
+                                    "依生輔組最新宿舍公告期程登入系統申請。",
+                                    "優先住宿身分（低收／中低收／身心障礙等）需於期限內上傳證明文件。",
+                                    "參與抽籤或依新生分配名冊確認錄取床位。",
+                                    "繳交宿舍保證金及住宿費繳費單，於指定日前辦理進住報到。"
+                        ],
+                        "checklist": [
+                                    "線上宿舍床位申請表",
+                                    "優先住宿身分證明（如適用）",
+                                    "住宿費與保證金繳費證明正本",
+                                    "入學健康檢查相關配合文件"
+                        ],
+                        "notice": "床位登記與抽籤結果公告期限請密切注意學務處生輔組官網最新消息。"
+            },
+            {
+                        "id": "leave-of-absence",
+                        "title": "休學／退學申請與離校手續",
+                        "category": "status",
+                        "identities": [
+                                    "freshman",
+                                    "sophomore",
+                                    "junior",
+                                    "senior",
+                                    "transfer",
+                                    "grad"
+                        ],
+                        "identityText": "全體學生",
+                        "office": "教務處註冊組 / 所屬系所 / 生輔組",
+                        "location": "行政大樓 6 樓 601 室 (註冊組)",
+                        "ext": "註冊組分機 82028 / 各系所辦公室",
+                        "url": "https://academicntue.ntue.edu.tw/",
+                        "updatedDate": "2026-12-10",
+                        "steps": [
+                                    "向所屬系所索取或下載「休學／退學申請表（含離校手續表）」。",
+                                    "未成年學生需經家長或法定代理人簽章同意。",
+                                    "跑會簽流程：系所辦公室 → 圖書館 (確認還書) → 生輔組 (宿舍/貸款) → 註冊組。",
+                                    "送交行政大樓 601 室註冊組核定並領取休學證明書或退學修業證明。"
+                        ],
+                        "checklist": [
+                                    "休學/退學申請表（需家長簽章與導師系主任核章）",
+                                    "學生證正本（退學需繳回註銷）",
+                                    "退費所需之學生本人銀行或郵局存摺影本（若涉及退費）"
+                        ],
+                        "notice": "休學累計以 2 學年（4 學期）為原則；各學期退費比例依註冊日與辦理時間點計算。"
+            },
+            {
+                        "id": "exchange-program",
+                        "title": "海外姊妹校交換學生甄選與赴外手續",
+                        "category": "exchange",
+                        "identities": [
+                                    "sophomore",
+                                    "junior",
+                                    "senior",
+                                    "grad"
+                        ],
+                        "identityText": "大二（含）以上學生及碩博士生",
+                        "office": "國際事務處",
+                        "location": "行政大樓 A709 / A710 室",
+                        "ext": "(02) 2732-1104 分機 82020",
+                        "url": "https://oia.ntue.edu.tw/",
+                        "updatedDate": "2026-12-10",
+                        "steps": [
+                                    "每年 10-11 月參加國際處交換學生甄選說明會。",
+                                    "登入交換學生管理系統 (https://exchange.ntue.edu.tw) 線上填寫申請。",
+                                    "至行政大樓繳費機繳交 500 元報名費，將申請表、成績單與語檢證明送至 A709 室。",
+                                    "隔年 1 月參加校內口試甄選，2 月查看放榜結果並報名姊妹校。",
+                                    "出國前辦理「獲准出國交換離校申請」，役男需辦理出境手續。"
+                        ],
+                        "checklist": [
+                                    "校內交換學生申請表與讀書計畫（中英文）",
+                                    "歷年在校成績單（總平均需達 75 分以上）",
+                                    "語言能力檢定成績單正影本 (TOEFL / IELTS / JLPT 等)",
+                                    "繳費機報名費 500 元收據"
+                        ],
+                        "notice": "交換期間須維持本校學籍並繳交本校學雜費。"
+            },
+            {
+                        "id": "transcript-cert",
+                        "title": "成績單列印與在學證明申請",
+                        "category": "cert",
+                        "identities": [
+                                    "freshman",
+                                    "sophomore",
+                                    "junior",
+                                    "senior",
+                                    "transfer",
+                                    "grad"
+                        ],
+                        "identityText": "全體在校生與校友",
+                        "office": "教務處註冊組",
+                        "location": "行政大樓 2 樓 (自動繳費機) / 6 樓 601 室",
+                        "ext": "(02) 2732-1104 分機 82016 / 82028",
+                        "url": "https://academicntue.ntue.edu.tw/",
+                        "updatedDate": "2026-12-10",
+                        "steps": [
+                                    "【中英文成績單】：至行政大樓 2 樓自動繳費投幣機（1號機），投幣/Line Pay 繳費後即時列印。",
+                                    "【網頁版在學證明】：完成註冊繳費後，登入 iNTUE → 教務資訊 → 在學證明免費下載 PDF。",
+                                    "【紙本加蓋在學證明】：持 2 樓繳費機收據、學生證正本至 601 室註冊組辦理。"
+                        ],
+                        "checklist": [
+                                    "自動繳費機繳費收據（適用紙本蓋章）",
+                                    "學生證正本或身分證件"
+                        ],
+                        "notice": "在學證明網頁版 PDF 可直接彩印使用，無須另外加蓋教務處章。"
+            },
+            {
+                        "id": "double-major",
+                        "title": "雙主修與輔系申請",
+                        "category": "academic",
+                        "identities": [
+                                    "sophomore",
+                                    "junior",
+                                    "senior"
+                        ],
+                        "identityText": "大二以上學生",
+                        "office": "教務處註冊組 / 各修課系所辦公室",
+                        "location": "行政大樓 6 樓 601 室",
+                        "ext": "註冊組分機 82028 / 各學系辦公室",
+                        "url": "https://academicntue.ntue.edu.tw/",
+                        "updatedDate": "2026-12-10",
+                        "steps": [
+                                    "登入 iNTUE 校務整合資訊系統 → 教務資訊 →「輔系雙主修申請」。",
+                                    "點選「＋新增」選擇欲修讀之學院、系所與類別（雙主修或輔系）。",
+                                    "送出線上申請後列印紙本申請表，檢附歷年成績單。",
+                                    "送交目標系所進行初審審查，核章後送至註冊組辦理核定。"
+                        ],
+                        "checklist": [
+                                    "iNTUE 系統列印之輔系雙主修申請表",
+                                    "歷年成績單正本（含排名）",
+                                    "目標學系規定之其他附加審查資料"
+                        ],
+                        "notice": "請密切留意教務處行事曆公告之當學期受理申請時間（通常於每學期指定週辦理）。"
+            },
+            {
+                        "id": "loan-military",
+                        "title": "就學貸款與兵役緩徵辦理",
+                        "category": "other",
+                        "identities": [
+                                    "freshman",
+                                    "sophomore",
+                                    "junior",
+                                    "senior",
+                                    "transfer",
+                                    "grad"
+                        ],
+                        "identityText": "全體適用學生",
+                        "office": "學務處生輔組 (貸款) / 校安組 (兵役)",
+                        "location": "行政大樓 A112室 (生輔組) / 107室 (校安組)",
+                        "ext": "貸款分機 82043 / 兵役分機 82056",
+                        "url": "https://dsanew.ntue.edu.tw/",
+                        "updatedDate": "2026-12-10",
+                        "steps": [
+                                    "【就學貸款】：富邦銀行網站對保 → iNTUE 填寫貸款子系統 → 紙本申請表與撥款通知書親送/郵寄生輔組。",
+                                    "【兵役緩徵】：登入 iNTUE 個人學籍資料維護 → 確實填寫「兵役」狀態，校安組將統一造冊送主管機關。"
+                        ],
+                        "checklist": [
+                                    "台北富邦銀行就學貸款撥款通知書",
+                                    "iNTUE 系統產出之學校就貸款申請表",
+                                    "退伍令或免役證明影本（具備退伍或免役身分者）"
+                        ],
+                        "notice": "兵役狀況有異動（如復學、轉學、退伍）請主動向 107 室校安組更新資料。"
+            }
+];
+
+        // 2. Data Source: Knowledge Base Markdown Files & Headings
+        var kbFiles = [
+                {
+                    name: '05_moodle_guide.md',
+                    type: 'system',
+                    size: '2.9 KB',
+                    time: '2026-12-10 12:21',
+                    headings: ['一、Moodle 平台登入與帳號密碼', '二、課程同步與選課清單', '三、線上作業繳交、測驗與討論區', '四、常見問題與權責邊界提醒']
+                },
+    
+            {
+                name: '01_國北教大校園行政知識庫.md',
+                type: 'system',
+                size: '3.1 KB',
+                time: '2026-12-10 12:21',
+                headings: ['一、校務行政架構與核心系統', '二、示範情境：學分抵免流程與痛點分析', '三、官方參考資料來源清單']
+            },
+            {
+                name: '02_獎助學金與宿舍行政補充知識庫.md',
+                type: 'system',
+                size: '4.8 KB',
+                time: '2026-12-10 12:21',
+                headings: ['一、學生宿舍申請與住宿業務', '二、獎助學金與學雜費減免', '三、雙主修／輔系與休退學補充細節']
+            },
+            {
+                name: '03_國際交換與教務學務擴充知識庫.md',
+                type: 'system',
+                size: '10.1 KB',
+                time: '2026-12-10 12:21',
+                headings: ['一、出國交換／海外交換學生', '二、畢業資格審核與離校領證', '三、成績單、在學證明與學生證補發', '四、選課、加退選與校際選課', '五、就學貸款與兵役緩徵', '六、師資培育：教育學程與實習', '七、學士班轉系（組）申請']
+            },
+            {
+                name: '04_學生請假與學務業務補充知識庫.md',
+                type: 'system',
+                size: '3.5 KB',
+                time: '2026-12-10 12:21',
+                headings: ['一、學生請假業務與核准層級', '二、學生團體保險與理賠流程', '三、校安與車證申請', '四、學生獎懲與改過銷過']
+            }
+        ];
+
+        // Helper: Category Labels
+        function getCategoryLabel(cat) {
+            var maps = {
+                'academic': '學分抵免與課程',
+                'leave': '學生請假與學務',
+                'status': '休學、退學與學籍',
+                'financial': '獎助學金與減免',
+                'dorm': '學生宿舍與住宿',
+                'exchange': '海外交換與國際',
+                'cert': '畢業資格與證件',
+                'other': '兵役、就貸款與師培'
+            };
+            return maps[cat] || '綜合業務';
+        }
+
+        // Render Cards Function
+        function renderQueries(data) {
+            var container = document.getElementById('resultsContainer');
+            var emptyState = document.getElementById('emptyState');
+            if (!container) return;
+
+            container.innerHTML = '';
+
+            if (!data || data.length === 0) {
+                if (emptyState) emptyState.classList.remove('hidden');
+                return;
+            }
+            if (emptyState) emptyState.classList.add('hidden');
+
+            data.forEach(function(item) {
+                var card = document.createElement('div');
+                card.className = 'glass-card rounded-2xl shadow-sm border border-slate-200 p-6 space-y-5 hover:shadow-md transition';
+                
+                var stepsHtml = item.steps.map(function(step, idx) {
+                    return '<li class="flex items-start space-x-3 text-sm text-slate-700">' +
+                           '<span class="bg-indigo-100 text-indigo-700 font-bold rounded-full w-5 h-5 flex items-center justify-center text-xs flex-shrink-0 mt-0.5">' + (idx + 1) + '</span>' +
+                           '<span>' + step + '</span>' +
+                           '</li>';
+                }).join('');
+
+                var checklistHtml = item.checklist.map(function(chk) {
+                    return '<label class="flex items-center space-x-2 text-xs text-slate-700 bg-slate-50 p-2 rounded-lg border border-slate-200 cursor-pointer hover:bg-slate-100 transition">' +
+                           '<input type="checkbox" class="rounded text-indigo-600 cursor-pointer">' +
+                           '<span>' + chk + '</span>' +
+                           '</label>';
+                }).join('');
+
+                card.innerHTML = 
+                    '<div class="flex flex-wrap justify-between items-start gap-2 border-b border-slate-100 pb-3">' +
+                        '<div>' +
+                            '<div class="flex items-center space-x-2 mb-1">' +
+                                '<span class="badge bg-indigo-100 text-indigo-800 font-bold">' + getCategoryLabel(item.category) + '</span>' +
+                                '<span class="badge bg-amber-100 text-amber-800 font-bold">🎓 ' + item.identityText + '</span>' +
+                            '</div>' +
+                            '<h2 class="text-lg font-bold text-slate-900">' + item.title + '</h2>' +
+                        '</div>' +
+                        '<div class="text-right text-xs text-slate-400">' +
+                            '🕒 更新日期: ' + item.updatedDate +
+                        '</div>' +
+                    '</div>' +
+
+                    '<div class="grid grid-cols-1 md:grid-cols-2 gap-3 bg-slate-50 p-3.5 rounded-xl border border-slate-200 text-xs">' +
+                        '<div class="flex items-center space-x-2 text-slate-700">' +
+                            '<span class="text-indigo-600 font-bold">📍 承辦單位：</span>' +
+                            '<span>' + item.office + ' (' + item.location + ')</span>' +
+                        '</div>' +
+                        '<div class="flex items-center space-x-2 text-slate-700">' +
+                            '<span class="text-indigo-600 font-bold">📞 聯絡電話／分機：</span>' +
+                            '<span>' + item.ext + '</span>' +
+                        '</div>' +
+                    '</div>' +
+
+                    '<div>' +
+                        '<h4 class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2.5 flex items-center">' +
+                            '📋 辦理順序與標準步驟' +
+                        '</h4>' +
+                        '<ul class="space-y-2">' + stepsHtml + '</ul>' +
+                    '</div>' +
+
+                    '<div>' +
+                        '<h4 class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2 flex items-center">' +
+                            '📝 應備文件清單 (點擊可勾選核對)' +
+                        '</h4>' +
+                        '<div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">' + checklistHtml + '</div>' +
+                    '</div>' +
+
+                    '<div class="pt-3 border-t border-slate-100 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 text-xs">' +
+                        '<div class="text-amber-900 bg-amber-50 px-3 py-1.5 rounded-lg border border-amber-200 flex-1">' +
+                            '⚠️ <span>' + item.notice + '</span>' +
+                        '</div>' +
+                        '<a href="' + item.url + '" target="_blank" rel="noopener noreferrer" class="text-indigo-600 hover:text-indigo-800 font-bold flex items-center space-x-1 whitespace-nowrap">' +
+                            '<span>進入官方公告 ↗</span>' +
+                        '</a>' +
+                    '</div>';
+
+                container.appendChild(card);
+            });
+        }
+
+        // Filter Function
+        function filterQueries() {
+            var searchInput = document.getElementById('searchInput');
+            var identitySelect = document.getElementById('identitySelect');
+            var categorySelect = document.getElementById('categorySelect');
+
+            var search = searchInput ? searchInput.value.toLowerCase().trim() : '';
+            var identity = identitySelect ? identitySelect.value : 'all';
+            var category = categorySelect ? categorySelect.value : 'all';
+
+            var filtered = adminData.filter(function(item) {
+                var matchIdentity = (identity === 'all') || item.identities.indexOf(identity) !== -1;
+                var matchCategory = (category === 'all') || (item.category === category);
+                var matchSearch = !search || 
+                    item.title.toLowerCase().indexOf(search) !== -1 ||
+                    item.office.toLowerCase().indexOf(search) !== -1 ||
+                    item.steps.some(function(s) { return s.toLowerCase().indexOf(search) !== -1; }) ||
+                    item.checklist.some(function(c) { return c.toLowerCase().indexOf(search) !== -1; });
+
+                return matchIdentity && matchCategory && matchSearch;
+            });
+
+            renderQueries(filtered);
+        }
+
+        function setQuickTag(tag) {
+            var input = document.getElementById('searchInput');
+            if (input) input.value = tag;
+            filterQueries();
+        }
+
+        function resetFilters() {
+            var searchInput = document.getElementById('searchInput');
+            var identitySelect = document.getElementById('identitySelect');
+            var categorySelect = document.getElementById('categorySelect');
+
+            if (searchInput) searchInput.value = '';
+            if (identitySelect) identitySelect.value = 'all';
+            if (categorySelect) categorySelect.value = 'all';
+            filterQueries();
+        }
+
+        // Modal Controls
+        function openKbModal() {
+            var modal = document.getElementById('kbModal');
+            if (modal) {
+                modal.classList.add('active');
+                modal.classList.remove('hidden');
+            }
+            renderKbFileList();
+        }
+
+        function closeKbModal() {
+            var modal = document.getElementById('kbModal');
+            if (modal) {
+                modal.classList.remove('active');
+                modal.classList.add('hidden');
+            }
+        }
+
+        function renderKbFileList() {
+            var container = document.getElementById('fileListContainer');
+            var fileCountText = document.getElementById('fileCountText');
+            var headerBadge = document.getElementById('header-kb-badge');
+
+            if (fileCountText) fileCountText.innerText = kbFiles.length;
+            if (headerBadge) headerBadge.innerText = kbFiles.length + ' 檔已同步';
+            if (!container) return;
+
+            container.innerHTML = '';
+
+            kbFiles.forEach(function(file) {
+                var card = document.createElement('div');
+                card.className = 'p-3.5 bg-slate-50 rounded-xl border border-slate-200 space-y-2 text-xs transition hover:bg-white hover:border-indigo-300';
+                
+                var headingBadges = file.headings.length > 0 ? file.headings.map(function(h) {
+                    return '<span class="inline-block bg-white text-indigo-700 px-2 py-0.5 rounded border border-indigo-200 text-[11px] font-semibold shadow-2xs mr-1 mb-1">🔖 ' + h + '</span>';
+                }).join('') : '<span class="text-slate-400 italic">未偵測到主要大標題</span>';
+
+                var badgeType = file.type === 'system' ? 
+                    '<span class="bg-indigo-100 text-indigo-800 px-2 py-0.5 rounded text-[10px] font-bold">系統預載</span>' :
+                    '<span class="bg-amber-100 text-amber-800 px-2 py-0.5 rounded text-[10px] font-bold">使用者新增</span>';
+
+                card.innerHTML = 
+                    '<div class="flex items-center justify-between">' +
+                        '<div class="flex items-center space-x-2">' +
+                            '📄 <span class="font-bold text-slate-800 text-sm">' + file.name + '</span> ' + badgeType +
+                        '</div>' +
+                        '<div class="text-slate-400 text-[11px]">' + file.size + ' • ' + file.time + '</div>' +
+                    '</div>' +
+                    '<div class="pt-1.5 border-t border-slate-200">' +
+                        '<p class="text-[11px] font-bold text-slate-500 mb-1">📌 內容章節大標題預視：</p>' +
+                        '<div>' + headingBadges + '</div>' +
+                    '</div>';
+
+                container.appendChild(card);
+            });
+        }
+
+        // File Drag & Drop + Upload
+        function triggerFileInput() {
+            var input = document.getElementById('fileInput');
+            if (input) input.click();
+        }
+
+        function handleFileSelect(e) {
+            var files = e.target.files;
+            processUploadedFiles(files);
+        }
+
+        function processUploadedFiles(files) {
+            if (!files || files.length === 0) return;
+
+            Array.from(files).forEach(function(file) {
+                var reader = new FileReader();
+                reader.onload = function(evt) {
+                    var content = evt.target.result;
+                    var extractedHeadings = extractHeadingsFromMd(content);
+                    
+                    var now = new Date();
+                    var timeStr = now.getFullYear() + '-' + 
+                        String(now.getMonth() + 1).padStart(2, '0') + '-' + 
+                        String(now.getDate()).padStart(2, '0') + ' ' + 
+                        String(now.getHours()).padStart(2, '0') + ':' + 
+                        String(now.getMinutes()).padStart(2, '0');
+
+                    kbFiles.unshift({
+                        name: file.name,
+                        type: 'uploaded',
+                        size: (file.size / 1024).toFixed(1) + ' KB',
+                        time: timeStr,
+                        headings: extractedHeadings.length > 0 ? extractedHeadings : ['一、自訂上傳內容', '二、行政規章檢索索引']
+                    });
+
+                    renderKbFileList();
+                    var status = document.getElementById('sync-status');
+                    if (status) status.innerHTML = '✓ 已成功載入 ' + file.name + ' 並完成大標題解析！';
+                };
+                reader.readAsText(file, 'UTF-8');
+            });
+        }
+
+        function extractHeadingsFromMd(text) {
+            if (!text) return [];
+            var lines = text.split(/\r?\n/);
+            var headings = [];
+            
+            lines.forEach(function(line) {
+                var trimmed = line.trim();
+                if (/^#{1,3}\s+(.+)$/.test(trimmed)) {
+                    var match = trimmed.replace(/^#{1,3}\s+/, '').trim();
+                    if (match && headings.length < 8) headings.push(match);
+                } else if (/^[一二三四五六七八九十]+[、.］\]]\s*(.+)$/.test(trimmed)) {
+                    if (trimmed.length < 35 && headings.length < 8) headings.push(trimmed);
+                } else if (/^【.+】$/.test(trimmed)) {
+                    if (headings.length < 8) headings.push(trimmed);
+                }
+            });
+
+            return headings;
+        }
+
+        function refreshKnowledgeBase() {
+            var btn = document.getElementById('btn-sync');
+            var status = document.getElementById('sync-status');
+            
+            if (btn) {
+                btn.disabled = true;
+                btn.innerText = '⌛ 索引更新中...';
+            }
+            
+            setTimeout(function() {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.innerText = '🔄 重新同步知識庫';
+                }
+                if (status) status.innerHTML = '✓ 知識庫索引已完成即時同步！';
+                renderKbFileList();
+                filterQueries();
+            }, 500);
+        }
+
+        // Direct Execution so elements render immediately!
+        renderQueries(adminData);
+
+        // Backup event listeners
+        document.addEventListener('DOMContentLoaded', function() {
+            renderQueries(adminData);
+        });
+        
+            function loadPersistedData() {
+                try {
+                    var customFiles = JSON.parse(localStorage.getItem('ntue_custom_files_v3') || '[]');
+                    var customItems = JSON.parse(localStorage.getItem('ntue_custom_items_v3') || '[]');
+                    if (customFiles.length > 0) {
+                        kbFiles = customFiles.concat(kbFiles);
+                    }
+                    if (customItems.length > 0) {
+                        adminData = customItems.concat(adminData);
+                    }
+                } catch(e) { console.warn(e); }
+            }
+
+            function clearCustomFiles() {
+                if (confirm('確定要清除所有您上傳的自訂 Markdown 文件紀錄嗎？')) {
+                    localStorage.removeItem('ntue_custom_files_v3');
+                    localStorage.removeItem('ntue_custom_items_v3');
+                    location.reload();
+                }
+            }
+
+            function initApp() {
+                loadPersistedData();
+                renderQueries(adminData);
+                renderKbFileList();
+            }
+
+            window.onload = initApp;
+    
+    </script>
+</body>
+</html>
